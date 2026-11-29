@@ -65,7 +65,7 @@ Ktemia compares prices and hands off; it never books, holds, or charges anything
 - A search returns the first page and a `nextToken` when there are more. Call the same tool again with only `nextToken` to read the next page. Each result includes a `pagingHint` that says what to do next.
 - Errors come back as `{"error": {"code", "message", "retryable"}}` instead of raising, so the model can react: ask for a missing date, or stop on `QUOTA_EXCEEDED`.
 - Input that can only fail, such as a past date or a city name where an airport code belongs, is rejected before any request is sent, so it spends no quota.
-- Rate limits are retried automatically using `Retry-After`. A spent monthly quota is never retried.
+- Rate limits are retried automatically using `Retry-After`, and the client never runs more requests at once than your plan allows (Free 2, Pro 10, Business 50); extra calls wait their turn. A spent monthly quota is never retried.
 - Every call except `ktemia_key_status` counts against the account's monthly quota. A new search costs two requests: one to start it and one to read the first page.
 
 ## Configuration

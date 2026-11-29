@@ -9,7 +9,7 @@ Ktemia searches and compares. It does not book: results carry links that hand of
 - Sync (`Ktemia`) and async (`AsyncKtemia`) clients with the same methods.
 - One call per search: starting a search and reading its first page happen together.
 - Catches bad input before sending, so a past date or a city name in a code field never spends quota.
-- Retries rate limits for you. Never retries a spent monthly quota.
+- Retries rate limits for you, and never has more requests in flight than your plan allows (Free 2, Pro 10, Business 50): extra calls wait their turn. Set `max_concurrent=` for your own cap, or `False` to turn it off. Never retries a spent monthly quota.
 
 [Get a free API key](https://app.ktemia.com/api-keys) · [API reference](https://www.ktemia.com/docs/api/) · [Getting started](https://www.ktemia.com/docs/getting-started/)
 

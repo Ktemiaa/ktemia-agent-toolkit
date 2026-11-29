@@ -11,7 +11,7 @@ Ktemia searches and compares. It does not book: results carry links that hand of
 - Zero dependencies. Runs on Node 20+, Bun, Deno, and edge runtimes.
 - One call per search: starting a search and reading its first page happen together.
 - Catches bad input before sending, so a past date or a city name in a code field never spends quota.
-- Retries rate limits for you. Never retries a spent monthly quota.
+- Retries rate limits for you, and never has more requests in flight than your plan allows (Free 2, Pro 10, Business 50): extra calls wait their turn. Never retries a spent monthly quota.
 
 [Get a free API key](https://app.ktemia.com/api-keys) · [API reference](https://www.ktemia.com/docs/api/) · [Getting started](https://www.ktemia.com/docs/getting-started/)
 
@@ -96,7 +96,7 @@ try {
 | Code | Meaning | Retried? |
 |---|---|---|
 | `INVALID_INPUT` | Rejected before sending; nothing was spent | No |
-| `RATE_LIMIT_EXCEEDED` | Too many requests per second | Yes, after `Retry-After`, up to `maxRetries` |
+| `RATE_LIMIT_EXCEEDED` | Too many requests per second, or too many running at once | Yes, after `Retry-After`, up to `maxRetries` |
 | `QUOTA_EXCEEDED` | Monthly quota used up | Never |
 | `MISSING_API_KEY`, `INVALID_API_KEY` | Key problem | No |
 | `TIMEOUT`, `NETWORK_ERROR`, 5xx | Transient | Once |
@@ -108,6 +108,7 @@ new Ktemia({
   apiKey: '...',        // default KTEMIA_API_KEY
   timeoutMs: 60_000,    // per request
   maxRetries: 2,        // rate-limit retries
+  maxConcurrent: 5,     // most requests in flight; default follows your plan, false turns it off
   fetch: customFetch,   // proxies, tests
 });
 ```

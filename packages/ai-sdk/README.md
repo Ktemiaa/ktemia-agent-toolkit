@@ -84,6 +84,7 @@ ktemiaTools({
   apiKey: process.env.MY_KTEMIA_KEY, // default: KTEMIA_API_KEY
   timeoutMs: 60_000,                 // per request
   maxRetries: 2,                     // rate-limit retries
+  maxConcurrent: 5,                  // most requests in flight; default follows your plan
 });
 
 // Or share a client you already have:
@@ -99,7 +100,7 @@ Keep the tools server-side (route handlers, server actions, scripts). The API ke
 Ktemia refusals come back to the model as `{ error: { code, message, retryable } }` instead of being thrown, so it can respond sensibly, for example by asking the user for a date:
 
 - **Bad input** (`INVALID_INPUT`): a past date, a city name where an airport code is needed, a 40-night stay. Caught before sending, so no quota is spent.
-- **`RATE_LIMIT_EXCEEDED`**: retried automatically after `Retry-After`, up to `maxRetries`.
+- **`RATE_LIMIT_EXCEEDED`**: too fast, or too many requests running at once for the plan (Free 2, Pro 10, Business 50). Retried automatically after `Retry-After`, up to `maxRetries`; the client also holds extra calls back so they rarely happen.
 - **`QUOTA_EXCEEDED`**: never retried. The monthly allowance is gone; `ktemia_key_status` shows the reset date.
 - **No results**: an empty page with a hint to try other dates or fewer filters.
 

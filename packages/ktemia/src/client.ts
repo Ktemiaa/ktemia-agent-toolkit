@@ -28,7 +28,7 @@ import {
 } from "./validate.js";
 
 /** This package's version. Sent to the API as part of `X-Ktemia-Client`. */
-export const VERSION = "0.1.2";
+export const VERSION = "0.1.3";
 /** The production API, used when neither `baseUrl` nor `KTEMIA_API_URL` is set. */
 export const DEFAULT_BASE_URL = "https://api.ktemia.com";
 /** Where to create a free API key. Quoted in the missing-key error. */
@@ -51,6 +51,14 @@ export interface KtemiaOptions {
    * (QUOTA_EXCEEDED) is never retried.
    */
   maxRetries?: number;
+  /**
+   * Most requests this client keeps in flight at once. By default it follows
+   * the plan's limit, learned from the API's `X-Concurrency-Limit` header
+   * (Free 2, Pro 10, Business 50), so extra calls wait their turn instead of
+   * being refused. Pass a number to set your own cap, or `false` to turn the
+   * client-side cap off.
+   */
+  maxConcurrent?: number | false;
   /** A custom fetch, for tests or proxies. */
   fetch?: typeof fetch;
   /** Identifies the integration in Ktemia's request analytics, for example "ai-sdk/0.1.0". */
@@ -147,8 +155,8 @@ function errorFromResponse(response: Response, body: unknown): KtemiaError {
       retryable: true,
       ...(retryAfter !== undefined ? { retryAfter } : {}),
       message:
-        (parsed?.message ?? "Too many requests per second.") +
-        ` This is a speed limit, not the monthly quota: wait ${retryAfter ?? "a few"} seconds and retry.`,
+        (parsed?.message ?? "Too many requests, or too many running at once.") +
+        ` This is a rate limit, not the monthly quota: wait ${retryAfter === 1 ? "1 second" : `${retryAfter ?? "a few"} seconds`} and retry.`,
     });
   }
 
@@ -178,6 +186,48 @@ function compact<T extends object>(obj: T): Partial<T> {
     if (value !== undefined && value !== null) out[key] = value;
   }
   return out as Partial<T>;
+}
+
+/**
+ * Caps requests in flight. Waiters are woken in order as slots free up, and
+ * the limit can change at runtime (it is learned from the first response).
+ */
+class InFlightLimiter {
+  private active = 0;
+  private readonly waiters: Array<() => void> = [];
+
+  constructor(private limit: number) {}
+
+  async acquire(signal?: AbortSignal): Promise<void> {
+    while (this.active >= this.limit) {
+      if (signal?.aborted) throw new KtemiaError({ code: "ABORTED", status: 0, message: "The request was cancelled." });
+      await new Promise<void>((resolve) => {
+        const wake = () => {
+          signal?.removeEventListener("abort", wake);
+          resolve();
+        };
+        this.waiters.push(wake);
+        signal?.addEventListener("abort", wake, { once: true });
+      });
+    }
+    this.active++;
+  }
+
+  release(): void {
+    this.active = Math.max(0, this.active - 1);
+    this.wake();
+  }
+
+  setLimit(limit: number): void {
+    if (limit === this.limit) return;
+    this.limit = limit;
+    this.wake();
+  }
+
+  private wake(): void {
+    let free = this.limit - this.active;
+    while (free-- > 0 && this.waiters.length) this.waiters.shift()!();
+  }
 }
 
 /** Search, paging and details for one vertical. */
@@ -300,6 +350,10 @@ export class Ktemia {
   private readonly fetchImpl: typeof fetch;
   private readonly clientId: string;
   private readonly sleep: (ms: number) => Promise<void>;
+  /** null when the client-side cap is off. */
+  private readonly limiter: InFlightLimiter | null;
+  /** True when the caller fixed the cap, so the server's header does not move it. */
+  private readonly fixedLimit: boolean;
 
   /**
    * Creates a client. Never throws: a missing key surfaces on the first call
@@ -315,6 +369,10 @@ export class Ktemia {
     this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.clientId = options.userAgent ?? `ktemia-js/${VERSION}`;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    const cap = options.maxConcurrent;
+    this.fixedLimit = typeof cap === "number";
+    this.limiter =
+      cap === false ? null : new InFlightLimiter(typeof cap === "number" ? Math.max(1, Math.floor(cap)) : Infinity);
 
     this.flights = new VerticalResource(this, "flights", (p) => checkFlightSearch(p));
     this.hotels = new HotelsResource(this);
@@ -386,11 +444,14 @@ export class Ktemia {
     let serverRetried = false;
     for (;;) {
       let error: KtemiaError;
+      await this.limiter?.acquire(options.signal);
       try {
         return await this.once<T>(method, url, options);
       } catch (caught) {
         if (!(caught instanceof KtemiaError)) throw caught;
         error = caught;
+      } finally {
+        this.limiter?.release();
       }
       if (options.signal?.aborted) throw error;
 
@@ -406,6 +467,13 @@ export class Ktemia {
       }
       throw error;
     }
+  }
+
+  /** Follows the plan's concurrency limit from the API, unless the caller fixed one. */
+  private learnConcurrency(header: string | null): void {
+    if (!this.limiter || this.fixedLimit || !header) return;
+    const limit = Number.parseInt(header, 10);
+    if (Number.isFinite(limit) && limit > 0) this.limiter.setLimit(limit);
   }
 
   /** One HTTP attempt, with the timeout applied. Retries live in `request()`. */
@@ -452,6 +520,8 @@ export class Ktemia {
       clearTimeout(timer);
       options.signal?.removeEventListener("abort", onAbort);
     }
+
+    this.learnConcurrency(response.headers.get("X-Concurrency-Limit"));
 
     const text = await response.text();
     let body: unknown;

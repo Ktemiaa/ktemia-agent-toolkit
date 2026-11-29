@@ -12,6 +12,7 @@ import asyncio
 import email.utils
 import math
 import os
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
@@ -150,8 +151,10 @@ def _error_from_response(response: httpx.Response, body: Any) -> KtemiaError:
             retryable=True,
             retry_after=retry_after,
             message=(
-                (parsed["message"] if parsed else "Too many requests per second.")
-                + f" This is a speed limit, not the monthly quota: wait {retry_after if retry_after is not None else 'a few'} seconds and retry."
+                (parsed["message"] if parsed else "Too many requests, or too many running at once.")
+                + " This is a rate limit, not the monthly quota: wait "
+                + ("1 second" if retry_after == 1 else f"{retry_after if retry_after is not None else 'a few'} seconds")
+                + " and retry."
             ),
         )
 
@@ -258,6 +261,84 @@ def _no_token_error(vertical: str) -> KtemiaError:
         retryable=True,
         message=f"Ktemia started a {vertical} search but returned no search token.",
     )
+
+
+class _SyncLimiter:
+    """Caps requests in flight across threads; the limit can change at runtime."""
+
+    def __init__(self, limit: float) -> None:
+        self._limit = limit
+        self._active = 0
+        self._cond = threading.Condition()
+
+    def acquire(self) -> None:
+        with self._cond:
+            while self._active >= self._limit:
+                self._cond.wait()
+            self._active += 1
+
+    def release(self) -> None:
+        with self._cond:
+            self._active = max(0, self._active - 1)
+            self._cond.notify_all()
+
+    def set_limit(self, limit: float) -> None:
+        with self._cond:
+            if limit != self._limit:
+                self._limit = limit
+                self._cond.notify_all()
+
+
+class _AsyncLimiter:
+    """The asyncio version of :class:`_SyncLimiter`."""
+
+    def __init__(self, limit: float) -> None:
+        self._limit = limit
+        self._active = 0
+        self._cond: asyncio.Condition | None = None
+
+    def _condition(self) -> asyncio.Condition:
+        if self._cond is None:  # created inside the running loop
+            self._cond = asyncio.Condition()
+        return self._cond
+
+    async def acquire(self) -> None:
+        cond = self._condition()
+        async with cond:
+            while self._active >= self._limit:
+                await cond.wait()
+            self._active += 1
+
+    async def release(self) -> None:
+        cond = self._condition()
+        async with cond:
+            self._active = max(0, self._active - 1)
+            cond.notify_all()
+
+    async def set_limit(self, limit: float) -> None:
+        cond = self._condition()
+        async with cond:
+            if limit != self._limit:
+                self._limit = limit
+                cond.notify_all()
+
+
+def _initial_limit(max_concurrent: int | bool | None) -> float | None:
+    """None turns the cap off; inf means "not learned yet"."""
+    if max_concurrent is False:
+        return None
+    if max_concurrent is None or max_concurrent is True:
+        return float("inf")
+    return float(max(1, int(max_concurrent)))
+
+
+def _header_limit(response: httpx.Response) -> int | None:
+    raw = response.headers.get("X-Concurrency-Limit")
+    try:
+        value = int(raw) if raw else 0
+    except ValueError:
+        return None
+    return value if value > 0 else None
 
 
 class _Base:
@@ -373,8 +454,16 @@ class Ktemia(_Base):
         user_agent: str | None = None,
         http_client: httpx.Client | None = None,
         sleep: Callable[[float], None] | None = None,
+        max_concurrent: int | bool | None = None,
     ) -> None:
+        """``max_concurrent``: most requests in flight at once. By default the client
+        follows the plan's limit from the API's ``X-Concurrency-Limit`` header
+        (Free 2, Pro 10, Business 50), so extra calls wait instead of being
+        refused. Pass a number for your own cap, or ``False`` to turn it off."""
         super().__init__(api_key, base_url, timeout, max_retries, user_agent)
+        initial = _initial_limit(max_concurrent)
+        self._limiter = _SyncLimiter(initial) if initial is not None else None
+        self._fixed_limit = isinstance(max_concurrent, int) and not isinstance(max_concurrent, bool)
         # follow_redirects stays False: the API key must never be replayed to another origin.
         self._http = http_client or httpx.Client(timeout=timeout, follow_redirects=False)
         self._sleep = sleep or time.sleep
@@ -408,6 +497,8 @@ class Ktemia(_Base):
         state = {"rate": 0, "server": False}
         while True:
             try:
+                if self._limiter:
+                    self._limiter.acquire()
                 try:
                     response = self._http.request(
                         method,
@@ -419,6 +510,12 @@ class Ktemia(_Base):
                     )
                 except httpx.HTTPError as exc:
                     raise _transport_error(exc, self._timeout) from exc
+                finally:
+                    if self._limiter:
+                        self._limiter.release()
+                learned = _header_limit(response)
+                if self._limiter and not self._fixed_limit and learned:
+                    self._limiter.set_limit(learned)
                 return _parse_response(response)
             except KtemiaError as error:
                 delay = self._next_delay(error, state)
@@ -500,8 +597,13 @@ class AsyncKtemia(_Base):
         user_agent: str | None = None,
         http_client: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] | None = None,
+        max_concurrent: int | bool | None = None,
     ) -> None:
+        """``max_concurrent`` works as on :class:`Ktemia`."""
         super().__init__(api_key, base_url, timeout, max_retries, user_agent)
+        initial = _initial_limit(max_concurrent)
+        self._limiter = _AsyncLimiter(initial) if initial is not None else None
+        self._fixed_limit = isinstance(max_concurrent, int) and not isinstance(max_concurrent, bool)
         self._http = http_client or httpx.AsyncClient(timeout=timeout, follow_redirects=False)
         self._sleep = sleep or asyncio.sleep
         self.flights = AsyncVertical(self, "flights")
@@ -531,6 +633,8 @@ class AsyncKtemia(_Base):
         state = {"rate": 0, "server": False}
         while True:
             try:
+                if self._limiter:
+                    await self._limiter.acquire()
                 try:
                     response = await self._http.request(
                         method,
@@ -542,6 +646,12 @@ class AsyncKtemia(_Base):
                     )
                 except httpx.HTTPError as exc:
                     raise _transport_error(exc, self._timeout) from exc
+                finally:
+                    if self._limiter:
+                        await self._limiter.release()
+                learned = _header_limit(response)
+                if self._limiter and not self._fixed_limit and learned:
+                    await self._limiter.set_limit(learned)
                 return _parse_response(response)
             except KtemiaError as error:
                 delay = self._next_delay(error, state)
