@@ -84,6 +84,47 @@ describe("tool execution", () => {
     expect((out as { pagingHint: string }).pagingHint).toBe("This is the last page of results.");
   });
 
+  it("passes bags through to the search", async () => {
+    const { client, sent } = setup([{ body: { searchToken: "s1" } }, { body: { flights: [], hasMore: false } }]);
+    await exec(searchFlights({ client }), {
+      origin: "LAX",
+      destination: "LON",
+      departureDate: daysFromNow(30),
+      bags: { checked: 1, carryOn: 1 },
+    });
+    expect(sent[0].body).toHaveProperty("bags", { checked: 1, carryOn: 1 });
+  });
+
+  it("omits bags when the model leaves them out", async () => {
+    const { client, sent } = setup([{ body: { searchToken: "s1" } }, { body: { flights: [], hasMore: false } }]);
+    await exec(searchFlights({ client }), { origin: "LAX", destination: "LON", departureDate: daysFromNow(30) });
+    expect(sent[0].body).not.toHaveProperty("bags");
+  });
+
+  it("bounds bags in the input schema", () => {
+    const schema = searchFlights({ apiKey: "k" }).inputSchema as unknown as {
+      safeParse: (v: unknown) => { success: boolean };
+    };
+    const base = { origin: "LAX", destination: "LON", departureDate: daysFromNow(30) };
+    expect(schema.safeParse({ ...base, bags: { checked: 2, carryOn: 1 } }).success).toBe(true);
+    expect(schema.safeParse({ ...base, bags: { checked: 3 } }).success).toBe(false);
+    expect(schema.safeParse({ ...base, bags: { carryOn: 2 } }).success).toBe(false);
+    expect(schema.safeParse({ ...base, bags: { checked: -1 } }).success).toBe(false);
+    expect(schema.safeParse({ ...base, bags: { checked: 1.5 } }).success).toBe(false);
+  });
+
+  it("returns out-of-range bags to the model without sending anything", async () => {
+    const { client, sent } = setup([]);
+    const out = await exec(searchFlights({ client }), {
+      origin: "LAX",
+      destination: "LON",
+      departureDate: daysFromNow(30),
+      bags: { checked: 3 },
+    });
+    expect(out).toMatchObject({ error: { code: "INVALID_INPUT", param: "bags.checked" } });
+    expect(sent).toHaveLength(0);
+  });
+
   it("accepts a numeric hotel location id copied by the model", async () => {
     const { client, sent } = setup([{ body: { searchToken: "h" } }, { body: { hotels: [] } }]);
     await exec(searchHotels({ client }), { location: 29230, checkin: daysFromNow(20), checkout: daysFromNow(23) });
@@ -169,6 +210,7 @@ describe("inside generateText", () => {
       inputSchema: { properties: Record<string, unknown> };
     };
     expect(Object.keys(flightTool.inputSchema.properties)).toContain("departureDate");
+    expect(Object.keys(flightTool.inputSchema.properties)).toContain("bags");
 
     // The search result reached the model on the final step.
     const lastPrompt = JSON.stringify(model.doGenerateCalls[2].prompt);

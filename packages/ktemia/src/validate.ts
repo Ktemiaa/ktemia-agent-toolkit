@@ -10,6 +10,7 @@
 
 import { KtemiaValidationError } from "./errors.js";
 import type {
+  Bags,
   CarSearchParams,
   FlightSearchParams,
   HotelSearchParams,
@@ -24,6 +25,10 @@ export const MAX_NIGHTS = 30;
 export const MIN_LEGS = 2;
 /** Most legs in a multi-city flight search. */
 export const MAX_LEGS = 6;
+/** Most checked bags per traveller. */
+export const MAX_CHECKED_BAGS = 2;
+/** Most carry-on bags per traveller. */
+export const MAX_CARRY_ON_BAGS = 1;
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PLACE_RE = /^[A-Z]{3,4}$/;
@@ -125,6 +130,28 @@ function checkPassengers(p: Passengers): void {
   }
 }
 
+function checkBags(bags: unknown): Bags {
+  if (typeof bags !== "object" || bags === null || Array.isArray(bags)) {
+    throw new KtemiaValidationError("bags", "bags must be an object such as { checked: 1, carryOn: 1 }.");
+  }
+  const limits: Record<string, number> = { checked: MAX_CHECKED_BAGS, carryOn: MAX_CARRY_ON_BAGS };
+  const out: Record<string, number> = {};
+  for (const [name, n] of Object.entries(bags)) {
+    if (!(name in limits)) {
+      throw new KtemiaValidationError(`bags.${name}`, `bags takes only checked and carryOn (got ${name}).`);
+    }
+    if (n === undefined) continue;
+    if (!Number.isInteger(n) || (n as number) < 0 || (n as number) > limits[name]) {
+      throw new KtemiaValidationError(
+        `bags.${name}`,
+        `bags.${name} must be a whole number from 0 to ${limits[name]} per traveller.`,
+      );
+    }
+    out[name] = n as number;
+  }
+  return out as Bags;
+}
+
 /** Validates and normalises a flight search body. Returns a new object. */
 export function checkFlightSearch(
   params: FlightSearchParams,
@@ -185,6 +212,7 @@ export function checkFlightSearch(
   }
 
   if (params.passengers) checkPassengers(params.passengers);
+  if (params.bags !== undefined && params.bags !== null) body.bags = checkBags(params.bags);
   return body;
 }
 

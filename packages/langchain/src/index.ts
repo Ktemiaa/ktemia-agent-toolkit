@@ -93,6 +93,13 @@ const flightSchema = z.object({
     })
     .optional()
     .describe(p(F, "passengers")),
+  bags: z
+    .object({
+      checked: z.number().int().min(0).max(2).optional(),
+      carryOn: z.number().int().min(0).max(1).optional(),
+    })
+    .optional()
+    .describe(p(F, "bags")),
   maxStops: z.number().int().min(0).max(2).optional().describe(p(F, "maxStops")),
   airlines: z.array(z.string()).optional().describe(p(F, "airlines")),
   alliances: z.array(z.enum(["oneworld", "skyteam", "starAlliance"])).optional().describe(p(F, "alliances")),

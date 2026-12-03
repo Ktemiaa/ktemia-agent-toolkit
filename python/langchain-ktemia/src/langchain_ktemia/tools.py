@@ -69,6 +69,12 @@ class Passengers(BaseModel):
     infantsOnLap: int | None = Field(default=None, ge=0, le=9)
 
 
+class Bags(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    checked: int | None = Field(default=None, ge=0, le=2)
+    carryOn: int | None = Field(default=None, ge=0, le=1)
+
+
 class SearchFlightsInput(BaseModel):
     nextToken: str | None = Field(default=None, description=_d(SEARCH_FLIGHTS, "nextToken"))
     origin: str | None = Field(default=None, description=_d(SEARCH_FLIGHTS, "origin"))
@@ -80,6 +86,7 @@ class SearchFlightsInput(BaseModel):
         default=None, description=_d(SEARCH_FLIGHTS, "cabin")
     )
     passengers: Passengers | None = Field(default=None, description=_d(SEARCH_FLIGHTS, "passengers"))
+    bags: Bags | None = Field(default=None, description=_d(SEARCH_FLIGHTS, "bags"))
     maxStops: int | None = Field(default=None, ge=0, le=2, description=_d(SEARCH_FLIGHTS, "maxStops"))
     airlines: list[str] | None = Field(default=None, description=_d(SEARCH_FLIGHTS, "airlines"))
     alliances: list[Literal["oneworld", "skyteam", "starAlliance"]] | None = Field(

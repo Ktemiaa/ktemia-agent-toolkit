@@ -18,6 +18,8 @@ MAX_PASSENGERS = 9
 MAX_NIGHTS = 30
 MIN_LEGS = 2
 MAX_LEGS = 6
+MAX_CHECKED_BAGS = 2
+MAX_CARRY_ON_BAGS = 1
 
 _DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 _PLACE_RE = re.compile(r"^[A-Z]{3,4}$")
@@ -121,6 +123,29 @@ def _check_passengers(p: dict[str, Any]) -> None:
         )
 
 
+def _check_bags(bags: Any) -> dict[str, int]:
+    if not isinstance(bags, dict):
+        raise KtemiaValidationError(
+            "bags", "bags must be an object such as {checked: 1, carryOn: 1}."
+        )
+    limits = {"checked": MAX_CHECKED_BAGS, "carryOn": MAX_CARRY_ON_BAGS}
+    out: dict[str, int] = {}
+    for name, n in bags.items():
+        if name not in limits:
+            raise KtemiaValidationError(
+                f"bags.{name}", f"bags takes only checked and carryOn (got {name})."
+            )
+        if n is None:
+            continue
+        if isinstance(n, bool) or not isinstance(n, int) or n < 0 or n > limits[name]:
+            raise KtemiaValidationError(
+                f"bags.{name}",
+                f"bags.{name} must be a whole number from 0 to {limits[name]} per traveller.",
+            )
+        out[name] = n
+    return out
+
+
 def _present(value: Any) -> bool:
     return value is not None and value != ""
 
@@ -182,6 +207,8 @@ def check_flight_search(params: dict[str, Any], now: datetime | None = None) -> 
 
     if params.get("passengers"):
         _check_passengers(dict(params["passengers"]))
+    if params.get("bags") is not None:
+        body["bags"] = _check_bags(params["bags"])
     return body
 
 

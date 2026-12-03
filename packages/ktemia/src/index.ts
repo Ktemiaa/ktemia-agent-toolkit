@@ -24,6 +24,8 @@ export {
   checkFlightSearch,
   checkHotelSearch,
   checkPlace,
+  MAX_CARRY_ON_BAGS,
+  MAX_CHECKED_BAGS,
   MAX_LEGS,
   MAX_NIGHTS,
   MAX_PASSENGERS,

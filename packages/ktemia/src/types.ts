@@ -29,6 +29,14 @@ export interface Passengers {
   infantsOnLap?: number;
 }
 
+/** Bags each traveller brings. When set, prices include those bag fees. */
+export interface Bags {
+  /** Checked bags per traveller, 0 to 2. Defaults to 0. */
+  checked?: number;
+  /** Carry-on bags per traveller, 0 or 1. Defaults to 0. */
+  carryOn?: number;
+}
+
 /** One leg of a multi-city trip. */
 export interface FlightLeg {
   /** IATA airport or city code the leg departs from, for example "LAX". */
@@ -55,6 +63,12 @@ export interface FlightSearchParams {
   cabin?: Cabin;
   /** Who is flying. Defaults to one adult. */
   passengers?: Passengers;
+  /**
+   * Bags each traveller brings. When set, `price` and `totalPrice` include
+   * those bag fees per traveller for the whole trip, and results from sellers
+   * that do not publish bag fees are left out.
+   */
+  bags?: Bags;
   /** Maximum stops per leg, 0 to 2. 0 means non-stop only. */
   maxStops?: number;
   /** Two-letter IATA airline codes to keep, for example ["DL", "AA"]. */

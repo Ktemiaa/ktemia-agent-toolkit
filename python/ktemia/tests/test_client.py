@@ -237,6 +237,13 @@ NOW = datetime(2026, 11, 25, tzinfo=timezone.utc)
             "passengers.infantsOnLap",
         ),
         ({"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "passengers": {"adults": 10}}, "passengers"),
+        ({"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "bags": {"checked": 3}}, "bags.checked"),
+        ({"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "bags": {"checked": -1}}, "bags.checked"),
+        ({"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "bags": {"carryOn": 2}}, "bags.carryOn"),
+        ({"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "bags": {"carryOn": 0.5}}, "bags.carryOn"),
+        ({"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "bags": {"checked": True}}, "bags.checked"),
+        ({"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "bags": {"personal": 1}}, "bags.personal"),
+        ({"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "bags": 2}, "bags"),
     ],
 )
 def test_flight_validation(params, param):
@@ -244,6 +251,30 @@ def test_flight_validation(params, param):
         check_flight_search(params, NOW)
     assert info.value.param == param and info.value.code == "INVALID_INPUT"
     assert "no quota was used" in info.value.message
+
+
+def test_bags_accepted_within_bounds():
+    base = {"origin": "LAX", "destination": "LON", "departureDate": FUTURE}
+    assert check_flight_search({**base, "bags": {"checked": 2, "carryOn": 1}}, NOW)["bags"] == {"checked": 2, "carryOn": 1}
+    assert check_flight_search({**base, "bags": {"checked": 0, "carryOn": 0}}, NOW)["bags"] == {"checked": 0, "carryOn": 0}
+    assert check_flight_search({**base, "bags": {"checked": 1, "carryOn": None}}, NOW)["bags"] == {"checked": 1}
+
+
+def test_bags_sent_in_search_body():
+    bodies = []
+
+    def handler(r: httpx.Request):
+        if r.method == "POST":
+            bodies.append(json.loads(r.content))
+            return ok({"searchToken": "t"})
+        return ok({"flights": [], "hasMore": False})
+
+    kt, _, _ = make(handler)
+    kt.flights.search(origin="LAX", destination="LON", departureDate=FUTURE, bags={"checked": 1, "carryOn": 1})
+    kt.flights.search(origin="LAX", destination="LON", departureDate=FUTURE)
+    kt.flights.search(origin="LAX", destination="LON", departureDate=FUTURE, bags=None)
+    assert bodies[0]["bags"] == {"checked": 1, "carryOn": 1}
+    assert "bags" not in bodies[1] and "bags" not in bodies[2]
 
 
 def test_validation_sends_nothing():

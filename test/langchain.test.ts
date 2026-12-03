@@ -1,7 +1,7 @@
 import { ToolMessage } from "@langchain/core/messages";
 import { toJsonSchema } from "@langchain/core/utils/json_schema";
 import { describe, expect, it } from "vitest";
-import { Ktemia, TOOL_NAMES, toolDescription } from "../packages/ktemia/src/index.js";
+import { Ktemia, TOOL_NAMES, paramDescription, toolDescription } from "../packages/ktemia/src/index.js";
 import {
   KtemiaToolkit,
   getDetails,
@@ -75,6 +75,30 @@ describe("tool execution", () => {
     expect(sent.map((s) => s.method)).toEqual(["POST", "GET"]);
   });
 
+  it("passes bags through to the search", async () => {
+    const { client, sent } = setup([{ body: { searchToken: "s1" } }, { body: { flights: [], hasMore: false } }]);
+    await searchFlights({ client }).invoke({
+      origin: "LAX",
+      destination: "LON",
+      departureDate: daysFromNow(30),
+      bags: { checked: 2, carryOn: 1 },
+    });
+    expect(sent[0].body).toHaveProperty("bags", { checked: 2, carryOn: 1 });
+  });
+
+  it("omits bags when the model leaves them out", async () => {
+    const { client, sent } = setup([{ body: { searchToken: "s1" } }, { body: { flights: [], hasMore: false } }]);
+    await searchFlights({ client }).invoke({ origin: "LAX", destination: "LON", departureDate: daysFromNow(30) });
+    expect(sent[0].body).not.toHaveProperty("bags");
+  });
+
+  it("describes bags with the shared spec text", () => {
+    const schema = toJsonSchema(searchFlights({ apiKey: "k" }).schema) as {
+      properties: Record<string, { description?: string }>;
+    };
+    expect(schema.properties.bags.description).toBe(paramDescription("ktemia_search_flights", "bags"));
+  });
+
   it("reads the next page with nextToken alone (one request)", async () => {
     const { client, sent } = setup([{ body: { hotels: [{ id: "h" }], hasMore: false } }]);
     const out = parse(await searchHotels({ client }).invoke({ nextToken: "n2" }));
@@ -122,6 +146,11 @@ describe("errors the model can act on", () => {
     await expect(
       searchFlights({ client }).invoke({ origin: "LAX", destination: "LON", departureDate: daysFromNow(30), maxPrice: 0 }),
     ).rejects.toThrow();
+    for (const bags of [{ checked: 3 }, { carryOn: 2 }, { checked: -1 }, { carryOn: 0.5 }]) {
+      await expect(
+        searchFlights({ client }).invoke({ origin: "LAX", destination: "LON", departureDate: daysFromNow(30), bags }),
+      ).rejects.toThrow();
+    }
     expect(sent).toHaveLength(0);
   });
 

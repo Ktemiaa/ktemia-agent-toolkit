@@ -16,6 +16,8 @@ from .client import (
 from .errors import EMPTY_RESULT_CODES, KtemiaError, KtemiaValidationError
 from .spec import TOOL_NAMES, enum_values, param_description, shared_note, tool_description, tool_spec
 from .validate import (
+    MAX_CARRY_ON_BAGS,
+    MAX_CHECKED_BAGS,
     MAX_LEGS,
     MAX_NIGHTS,
     MAX_PASSENGERS,
@@ -34,6 +36,8 @@ __all__ = [
     "DEFAULT_BASE_URL",
     "EMPTY_RESULT_CODES",
     "LOOKUP_PATHS",
+    "MAX_CARRY_ON_BAGS",
+    "MAX_CHECKED_BAGS",
     "MAX_LEGS",
     "MAX_NIGHTS",
     "MAX_PASSENGERS",

@@ -71,6 +71,24 @@ describe("search flow", () => {
     expect(sent[0].body).toHaveProperty("maxStops", 0);
   });
 
+  it("sends bags as given", async () => {
+    const { kt, sent } = client([{ body: { searchToken: "t" } }, { body: { flights: [] } }]);
+    await kt.flights.search({ ...flight(), bags: { checked: 2, carryOn: 1 } });
+    expect(sent[0].body).toHaveProperty("bags", { checked: 2, carryOn: 1 });
+  });
+
+  it("sends a partial bags object without filling in the other count", async () => {
+    const { kt, sent } = client([{ body: { searchToken: "t" } }, { body: { flights: [] } }]);
+    await kt.flights.search({ ...flight(), bags: { checked: 1 } });
+    expect(sent[0].body).toHaveProperty("bags", { checked: 1 });
+  });
+
+  it("leaves bags out of the body when omitted", async () => {
+    const { kt, sent } = client([{ body: { searchToken: "t" } }, { body: { flights: [] } }]);
+    await kt.flights.search({ ...flight(), bags: undefined });
+    expect(sent[0].body).not.toHaveProperty("bags");
+  });
+
   it("turns NO_RESULTS into an empty page", async () => {
     const { kt } = client([{ status: 404, body: apiError("NO_RESULTS", "Nothing found") }]);
     const page = await kt.flights.search(flight());
@@ -197,6 +215,18 @@ describe("validation before sending (no quota spent)", () => {
     rejects((kt) => kt.flights.search({ ...flight(), passengers: { adults: 1, infantsOnLap: 2 } }), "passengers.infantsOnLap"));
   it("rejects more than 9 passengers", () =>
     rejects((kt) => kt.flights.search({ ...flight(), passengers: { adults: 8, children: 2 } }), "passengers"));
+  it("rejects more than 2 checked bags", () =>
+    rejects((kt) => kt.flights.search({ ...flight(), bags: { checked: 3 } }), "bags.checked"));
+  it("rejects more than 1 carry-on bag", () =>
+    rejects((kt) => kt.flights.search({ ...flight(), bags: { carryOn: 2 } }), "bags.carryOn"));
+  it("rejects negative or fractional bag counts", async () => {
+    await rejects((kt) => kt.flights.search({ ...flight(), bags: { checked: -1 } }), "bags.checked");
+    await rejects((kt) => kt.flights.search({ ...flight(), bags: { carryOn: 0.5 } }), "bags.carryOn");
+  });
+  it("rejects unknown bag keys", () =>
+    rejects((kt) => kt.flights.search({ ...flight(), bags: { personal: 1 } as never }), "bags.personal"));
+  it("rejects bags that is not an object", () =>
+    rejects((kt) => kt.flights.search({ ...flight(), bags: 2 as never }), "bags"));
   it("rejects a hotel stay over 30 nights", () =>
     rejects((kt) => kt.hotels.search({ location: "1", checkin: daysFromNow(10), checkout: daysFromNow(45) }), "checkout"));
   it("rejects a zero-night stay", () =>

@@ -140,6 +140,45 @@ def test_lookup_and_details_and_reviews():
     assert calls[-1].url.params["sources"] == "booking,agoda"
 
 
+def test_bags_pass_through_only_when_given():
+    bodies = []
+
+    def handler(r):
+        if r.method == "POST":
+            bodies.append(json.loads(r.content))
+            return ok({"searchToken": "t"})
+        return ok({"flights": [], "hasMore": False})
+
+    sync, _, _ = clients(handler)
+    tool = KtemiaSearchFlights(client=sync)
+    base = {"origin": "LAX", "destination": "LON", "departureDate": FUTURE}
+    tool.invoke({**base, "bags": {"checked": 2, "carryOn": 1}})
+    tool.invoke({**base, "bags": {"carryOn": 1}})
+    tool.invoke(base)
+    assert bodies[0]["bags"] == {"checked": 2, "carryOn": 1}
+    assert bodies[1]["bags"] == {"carryOn": 1}
+    assert "bags" not in bodies[2]
+
+
+def test_bags_schema_uses_spec_description():
+    props = KtemiaSearchFlights(api_key="k").args_schema.model_json_schema()["properties"]
+    from ktemia import param_description
+
+    assert props["bags"]["description"] == param_description("ktemia_search_flights", "bags")
+
+
+@pytest.mark.parametrize(
+    "bags", [{"checked": 3}, {"checked": -1}, {"carryOn": 2}, {"carryOn": 0.5}, {"personal": 1}]
+)
+def test_out_of_range_bags_rejected_by_schema(bags):
+    sync, _, calls = clients(lambda r: ok({}))
+    with pytest.raises(ValidationError):
+        KtemiaSearchFlights(client=sync).invoke(
+            {"origin": "LAX", "destination": "LON", "departureDate": FUTURE, "bags": bags}
+        )
+    assert calls == []
+
+
 def test_out_of_range_input_is_rejected_by_schema():
     sync, _, calls = clients(lambda r: ok({}))
     tool = KtemiaSearchFlights(client=sync)
