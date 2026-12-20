@@ -458,7 +458,7 @@ class Ktemia(_Base):
     ) -> None:
         """``max_concurrent``: most requests in flight at once. By default the client
         follows the plan's limit from the API's ``X-Concurrency-Limit`` header
-        (Free 2, Pro 10, Business 50), so extra calls wait instead of being
+        (Free 2, Pro 10, Growth 20, Business 50), so extra calls wait instead of being
         refused. Pass a number for your own cap, or ``False`` to turn it off."""
         super().__init__(api_key, base_url, timeout, max_retries, user_agent)
         initial = _initial_limit(max_concurrent)

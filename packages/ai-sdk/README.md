@@ -100,7 +100,7 @@ Keep the tools server-side (route handlers, server actions, scripts). The API ke
 Ktemia refusals come back to the model as `{ error: { code, message, retryable } }` instead of being thrown, so it can respond sensibly, for example by asking the user for a date:
 
 - **Bad input** (`INVALID_INPUT`): a past date, a city name where an airport code is needed, a 40-night stay. Caught before sending, so no quota is spent.
-- **`RATE_LIMIT_EXCEEDED`**: too fast, or too many requests running at once for the plan (Free 2, Pro 10, Business 50). Retried automatically after `Retry-After`, up to `maxRetries`; the client also holds extra calls back so they rarely happen.
+- **`RATE_LIMIT_EXCEEDED`**: too fast, or too many requests running at once for the plan (Free 2, Pro 10, Growth 20, Business 50). Retried automatically after `Retry-After`, up to `maxRetries`; the client also holds extra calls back so they rarely happen.
 - **`QUOTA_EXCEEDED`**: never retried. The monthly allowance is gone; `ktemia_key_status` shows the reset date.
 - **No results**: an empty page with a hint to try other dates or fewer filters.
 
@@ -117,15 +117,12 @@ const kt = new Ktemia();
 const page = await kt.flights.search({ origin: 'LAX', destination: 'LON', departureDate: '2027-03-14' });
 ```
 
-## Learn more
+## Guides
 
-- [Ktemia with the Vercel AI SDK: full guide](https://www.ktemia.com/docs/vercel-ai-sdk/)
-- [Build an AI travel deal finder](https://www.ktemia.com/blog/ai-travel-deal-finder/)
-- [Flight Search API: Compare Fares for a Route](https://www.ktemia.com/blog/flight-search-api/)
-- [Hotel Price API: Every Booking Site in One Call](https://www.ktemia.com/blog/hotel-price-api/)
-- [Car Rental API: Compare Vehicles](https://www.ktemia.com/blog/car-rental-api/)
-- [Best Travel API in 2026](https://www.ktemia.com/blog/best-travel-api/)
-- [Ktemia MCP server](https://github.com/Ktemiaa/ktemia-mcp), for Claude, Cursor, and other MCP clients
+- [Flight search API](https://www.ktemia.com/blog/flight-search-api/) · [Google Flights API alternative](https://www.ktemia.com/blog/google-flights-api/) · [Kiwi Tequila API](https://www.ktemia.com/blog/kiwi-tequila-api/) · [Amadeus API vs Skyscanner API](https://www.ktemia.com/blog/amadeus-api-vs-skyscanner-api/)
+- [Hotel price API](https://www.ktemia.com/blog/hotel-price-api/) · [Hotel price drop alerts](https://www.ktemia.com/blog/hotel-price-drop-alerts/) · [Google Hotels API](https://www.ktemia.com/blog/google-hotels-api/) · [Booking.com API](https://www.ktemia.com/blog/booking-com-api/) · [Expedia API alternative](https://www.ktemia.com/blog/expedia-api-alternative/)
+- [Car rental API](https://www.ktemia.com/blog/car-rental-api/) · [Car rental aggregator API](https://www.ktemia.com/blog/car-rental-aggregator-api/)
+- [Best travel API in 2026](https://www.ktemia.com/blog/best-travel-api/) · [Travel API pricing](https://www.ktemia.com/blog/travel-api-pricing/) · [Travel MCP server](https://www.ktemia.com/blog/travel-mcp-server/) · [AI travel deal finder](https://www.ktemia.com/blog/ai-travel-deal-finder/)
 
 ## License
 
