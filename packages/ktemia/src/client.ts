@@ -28,7 +28,7 @@ import {
 } from "./validate.js";
 
 /** This package's version. Sent to the API as part of `X-Ktemia-Client`. */
-export const VERSION = "0.1.4";
+export const VERSION = "0.1.5";
 /** The production API, used when neither `baseUrl` nor `KTEMIA_API_URL` is set. */
 export const DEFAULT_BASE_URL = "https://api.ktemia.com";
 /** Where to create a free API key. Quoted in the missing-key error. */
@@ -54,7 +54,7 @@ export interface KtemiaOptions {
   /**
    * Most requests this client keeps in flight at once. By default it follows
    * the plan's limit, learned from the API's `X-Concurrency-Limit` header
-   * (Free 2, Pro 10, Business 50), so extra calls wait their turn instead of
+   * (Free 2, Pro 10, Growth 20, Business 50), so extra calls wait their turn instead of
    * being refused. Pass a number to set your own cap, or `false` to turn the
    * client-side cap off.
    */

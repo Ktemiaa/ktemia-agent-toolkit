@@ -11,7 +11,7 @@ Ktemia searches and compares. It does not book: results carry links that hand of
 - Zero dependencies. Runs on Node 20+, Bun, Deno, and edge runtimes.
 - One call per search: starting a search and reading its first page happen together.
 - Catches bad input before sending, so a past date or a city name in a code field never spends quota.
-- Retries rate limits for you, and never has more requests in flight than your plan allows (Free 2, Pro 10, Business 50): extra calls wait their turn. Never retries a spent monthly quota.
+- Retries rate limits for you, and never has more requests in flight than your plan allows (Free 2, Pro 10, Growth 20, Business 50): extra calls wait their turn. Never retries a spent monthly quota.
 
 [Get a free API key](https://app.ktemia.com/api-keys) · [API reference](https://www.ktemia.com/docs/api/) · [Getting started](https://www.ktemia.com/docs/getting-started/)
 
@@ -119,6 +119,13 @@ Use it server-side: the API key must not ship to a browser.
 
 - Vercel AI SDK: [`@ktemia/ai-sdk`](https://www.npmjs.com/package/@ktemia/ai-sdk)
 - MCP (Claude, Cursor, ChatGPT): [`@ktemia/mcp`](https://github.com/Ktemiaa/ktemia-mcp)
+
+## Guides
+
+- [Flight search API](https://www.ktemia.com/blog/flight-search-api/) · [Google Flights API alternative](https://www.ktemia.com/blog/google-flights-api/) · [Kiwi Tequila API](https://www.ktemia.com/blog/kiwi-tequila-api/) · [Amadeus API vs Skyscanner API](https://www.ktemia.com/blog/amadeus-api-vs-skyscanner-api/)
+- [Hotel price API](https://www.ktemia.com/blog/hotel-price-api/) · [Hotel price drop alerts](https://www.ktemia.com/blog/hotel-price-drop-alerts/) · [Google Hotels API](https://www.ktemia.com/blog/google-hotels-api/) · [Booking.com API](https://www.ktemia.com/blog/booking-com-api/) · [Expedia API alternative](https://www.ktemia.com/blog/expedia-api-alternative/)
+- [Car rental API](https://www.ktemia.com/blog/car-rental-api/) · [Car rental aggregator API](https://www.ktemia.com/blog/car-rental-aggregator-api/)
+- [Best travel API in 2026](https://www.ktemia.com/blog/best-travel-api/) · [Travel API pricing](https://www.ktemia.com/blog/travel-api-pricing/) · [Travel MCP server](https://www.ktemia.com/blog/travel-mcp-server/) · [AI travel deal finder](https://www.ktemia.com/blog/ai-travel-deal-finder/)
 
 ## License
 

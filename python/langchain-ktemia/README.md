@@ -65,7 +65,7 @@ Ktemia compares prices and hands off; it never books, holds, or charges anything
 - A search returns the first page and a `nextToken` when there are more. Call the same tool again with only `nextToken` to read the next page. Each result includes a `pagingHint` that says what to do next.
 - Errors come back as `{"error": {"code", "message", "retryable"}}` instead of raising, so the model can react: ask for a missing date, or stop on `QUOTA_EXCEEDED`.
 - Input that can only fail, such as a past date or a city name where an airport code belongs, is rejected before any request is sent, so it spends no quota.
-- Rate limits are retried automatically using `Retry-After`, and the client never runs more requests at once than your plan allows (Free 2, Pro 10, Business 50); extra calls wait their turn. A spent monthly quota is never retried.
+- Rate limits are retried automatically using `Retry-After`, and the client never runs more requests at once than your plan allows (Free 2, Pro 10, Growth 20, Business 50); extra calls wait their turn. A spent monthly quota is never retried.
 - Every call except `ktemia_key_status` counts against the account's monthly quota. A new search costs two requests: one to start it and one to read the first page.
 
 ## Configuration
@@ -76,6 +76,13 @@ KtemiaSearchFlights(client=my_ktemia) # reuse a configured ktemia.Ktemia client
 ```
 
 Async agents work too: every tool implements `ainvoke`.
+
+## Guides
+
+- [Flight search API](https://www.ktemia.com/blog/flight-search-api/) · [Google Flights API alternative](https://www.ktemia.com/blog/google-flights-api/) · [Kiwi Tequila API](https://www.ktemia.com/blog/kiwi-tequila-api/) · [Amadeus API vs Skyscanner API](https://www.ktemia.com/blog/amadeus-api-vs-skyscanner-api/)
+- [Hotel price API](https://www.ktemia.com/blog/hotel-price-api/) · [Hotel price drop alerts](https://www.ktemia.com/blog/hotel-price-drop-alerts/) · [Google Hotels API](https://www.ktemia.com/blog/google-hotels-api/) · [Booking.com API](https://www.ktemia.com/blog/booking-com-api/) · [Expedia API alternative](https://www.ktemia.com/blog/expedia-api-alternative/)
+- [Car rental API](https://www.ktemia.com/blog/car-rental-api/) · [Car rental aggregator API](https://www.ktemia.com/blog/car-rental-aggregator-api/)
+- [Best travel API in 2026](https://www.ktemia.com/blog/best-travel-api/) · [Travel API pricing](https://www.ktemia.com/blog/travel-api-pricing/) · [Travel MCP server](https://www.ktemia.com/blog/travel-mcp-server/) · [AI travel deal finder](https://www.ktemia.com/blog/ai-travel-deal-finder/)
 
 ## Related
 
