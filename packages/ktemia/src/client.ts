@@ -28,7 +28,7 @@ import {
 } from "./validate.js";
 
 /** This package's version. Sent to the API as part of `X-Ktemia-Client`. */
-export const VERSION = "0.1.5";
+export const VERSION = "0.1.6";
 /** The production API, used when neither `baseUrl` nor `KTEMIA_API_URL` is set. */
 export const DEFAULT_BASE_URL = "https://api.ktemia.com";
 /** Where to create a free API key. Quoted in the missing-key error. */

@@ -1,6 +1,6 @@
 [project]
 name = "langchain-ktemia"
-version = "0.1.3"
+version = "0.1.4"
 description = "LangChain tools for the Ktemia travel search API: flight, hotel and car rental search across airlines, booking sites and rental companies"
 readme = "README.md"
 license = "MIT"
