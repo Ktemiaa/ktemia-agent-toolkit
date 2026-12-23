@@ -17,6 +17,7 @@ from langchain_ktemia import (
     KtemiaLookup,
     KtemiaSearchCars,
     KtemiaSearchFlights,
+    KtemiaSearchHotels,
     KtemiaToolkit,
 )
 
@@ -106,6 +107,21 @@ def test_validation_error_is_returned_not_raised_and_sends_nothing():
     )
     assert out["error"]["code"] == "INVALID_INPUT" and out["error"]["param"] == "origin"
     assert calls == []
+
+
+def test_unknown_field_is_returned_as_invalid_input_and_sends_nothing():
+    # propertyType for propertyTypes used to be dropped, running an unfiltered search.
+    sync, _, calls = clients(lambda r: ok({}))
+    stay = {"location": "29230", "checkin": FUTURE, "checkout": FUTURE}
+    out = json.loads(KtemiaSearchHotels(client=sync).invoke({**stay, "propertyType": ["house"]}))
+    assert out["error"]["code"] == "INVALID_INPUT" and out["error"]["param"] == "propertyType"
+    assert "not a recognised field" in out["error"]["message"]
+    assert calls == []
+
+
+def test_every_tool_schema_forbids_unknown_fields():
+    for tool in KtemiaToolkit(api_key="k").get_tools():
+        assert tool.args_schema.model_json_schema().get("additionalProperties") is False, tool.name
 
 
 def test_quota_error_is_returned_and_not_retried():

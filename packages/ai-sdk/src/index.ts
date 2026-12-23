@@ -62,7 +62,7 @@ const country = (n: ToolName) => z.string().length(2).optional().describe(p(n, "
 const sortOrder = (n: ToolName) => z.enum(["asc", "desc"]).optional().describe(p(n, "sortOrder"));
 const nextToken = (n: ToolName) => z.string().optional().describe(p(n, "nextToken"));
 
-const keyStatusSchema = z.object({});
+const keyStatusSchema = z.object({}).strict();
 
 const lookupSchema = z.object({
   kind: z.enum(["airport", "airline", "hotelLocation", "carLocation"]).describe(p(NAME.lookup, "kind")),
@@ -70,7 +70,7 @@ const lookupSchema = z.object({
   type: z.enum(["city", "airport", "all"]).optional().describe(p(NAME.lookup, "type")),
   country: country(NAME.lookup),
   locale: z.string().optional().describe(p(NAME.lookup, "locale")),
-});
+}).strict();
 
 const F = NAME.searchFlights;
 const flightSchema = z.object({
@@ -106,7 +106,7 @@ const flightSchema = z.object({
   sortBy: z.enum(["bestValue", "price", "duration", "departure", "arrival"]).optional().describe(p(F, "sortBy")),
   sortOrder: sortOrder(F),
   country: country(F),
-});
+}).strict();
 
 const H = NAME.searchHotels;
 const hotelSchema = z.object({
@@ -132,7 +132,7 @@ const hotelSchema = z.object({
   sortBy: z.enum(["bestValue", "price", "rating", "stars", "distance"]).optional().describe(p(H, "sortBy")),
   sortOrder: sortOrder(H),
   country: country(H),
-});
+}).strict();
 
 const C = NAME.searchCars;
 const carClasses = enumValues("carClass") as [
@@ -157,14 +157,14 @@ const carSchema = z.object({
   sortOrder: sortOrder(C),
   priceMode: z.enum(["total", "perDay"]).optional().describe(p(C, "priceMode")),
   country: country(C),
-});
+}).strict();
 
 const D = NAME.getDetails;
 const detailsSchema = z.object({
   vertical: z.enum(["flights", "hotels", "cars"]).describe(p(D, "vertical")),
   token: z.string().min(1).describe(p(D, "token")),
   resultId: id().describe(p(D, "resultId")),
-});
+}).strict();
 
 const R = NAME.hotelReviews;
 const reviewsSchema = z.object({
@@ -178,7 +178,7 @@ const reviewsSchema = z.object({
   sources: z.array(z.enum(["booking", "agoda", "priceline"])).optional().describe(p(R, "sources")),
   search: z.string().optional().describe(p(R, "search")),
   page: z.number().int().min(1).max(1000).optional().describe(p(R, "page")),
-});
+}).strict();
 
 export type LookupInput = z.infer<typeof lookupSchema>;
 export type SearchFlightsInput = z.infer<typeof flightSchema>;

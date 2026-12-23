@@ -99,6 +99,19 @@ describe("tool execution", () => {
     expect(schema.properties.bags.description).toBe(paramDescription("ktemia_search_flights", "bags"));
   });
 
+  it("refuses unknown fields on every tool, and says so in the schema", () => {
+    // propertyType for propertyTypes used to be dropped, running an unfiltered search.
+    for (const t of ktemiaTools({ apiKey: "k" })) {
+      const schema = t.schema as unknown as { safeParse: (v: unknown) => { success: boolean } };
+      expect(schema.safeParse({ notAField: 1 }).success, t.name).toBe(false);
+      expect((toJsonSchema(t.schema) as { additionalProperties?: boolean }).additionalProperties, t.name).toBe(false);
+    }
+    const hotels = searchHotels({ apiKey: "k" }).schema as unknown as { safeParse: (v: unknown) => { success: boolean } };
+    const stay = { location: "29230", checkin: daysFromNow(30), checkout: daysFromNow(32) };
+    expect(hotels.safeParse({ ...stay, propertyType: ["house"] }).success).toBe(false);
+    expect(hotels.safeParse({ ...stay, propertyTypes: ["house"] }).success).toBe(true);
+  });
+
   it("reads the next page with nextToken alone (one request)", async () => {
     const { client, sent } = setup([{ body: { hotels: [{ id: "h" }], hasMore: false } }]);
     const out = parse(await searchHotels({ client }).invoke({ nextToken: "n2" }));

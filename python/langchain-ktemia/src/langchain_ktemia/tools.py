@@ -18,7 +18,7 @@ from typing import Any, Literal
 from ktemia import AsyncKtemia, Ktemia, KtemiaError, enum_values, param_description, tool_description
 from langchain_core.callbacks import AsyncCallbackManagerForToolRun, CallbackManagerForToolRun
 from langchain_core.tools import BaseTool
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
 from ._version import VERSION
 
@@ -46,8 +46,12 @@ CarClass = Literal[tuple(enum_values("carClass"))]  # type: ignore[valid-type]
 class KeyStatusInput(BaseModel):
     """No input: reports the plan, limits and remaining monthly quota."""
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class LookupInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     kind: Literal["airport", "airline", "hotelLocation", "carLocation"] = Field(description=_d(LOOKUP, "kind"))
     query: str = Field(min_length=1, description=_d(LOOKUP, "query"))
     type: Literal["city", "airport", "all"] | None = Field(default=None, description=_d(LOOKUP, "type"))
@@ -76,6 +80,8 @@ class Bags(BaseModel):
 
 
 class SearchFlightsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     nextToken: str | None = Field(default=None, description=_d(SEARCH_FLIGHTS, "nextToken"))
     origin: str | None = Field(default=None, description=_d(SEARCH_FLIGHTS, "origin"))
     destination: str | None = Field(default=None, description=_d(SEARCH_FLIGHTS, "destination"))
@@ -101,6 +107,8 @@ class SearchFlightsInput(BaseModel):
 
 
 class SearchHotelsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     nextToken: str | None = Field(default=None, description=_d(SEARCH_HOTELS, "nextToken"))
     location: IdLike | None = Field(default=None, description=_d(SEARCH_HOTELS, "location"))
     checkin: str | None = Field(default=None, description=_d(SEARCH_HOTELS, "checkin"))
@@ -125,6 +133,8 @@ class SearchHotelsInput(BaseModel):
 
 
 class SearchCarsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     nextToken: str | None = Field(default=None, description=_d(SEARCH_CARS, "nextToken"))
     pickupLocation: IdLike | None = Field(default=None, description=_d(SEARCH_CARS, "pickupLocation"))
     dropoffLocation: IdLike | None = Field(default=None, description=_d(SEARCH_CARS, "dropoffLocation"))
@@ -147,12 +157,16 @@ class SearchCarsInput(BaseModel):
 
 
 class GetDetailsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     vertical: Literal["flights", "hotels", "cars"] = Field(description=_d(GET_DETAILS, "vertical"))
     token: str = Field(min_length=1, description=_d(GET_DETAILS, "token"))
     resultId: IdLike = Field(description=_d(GET_DETAILS, "resultId"))
 
 
 class HotelReviewsInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     hotelId: IdLike = Field(description=_d(HOTEL_REVIEWS, "hotelId"))
     sortBy: Literal["recent", "oldest", "highestScore", "lowestScore"] | None = Field(
         default=None, description=_d(HOTEL_REVIEWS, "sortBy")
@@ -202,6 +216,23 @@ def _dump(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False, default=str)
 
 
+def _invalid_input(error: ValidationError) -> str:
+    """Return an unknown field to the model as the same error shape as an API one.
+
+    The input models forbid unknown fields, so ``propertyType`` sent for
+    ``propertyTypes`` is refused here instead of being dropped, which ran an
+    unfiltered search that looked like a filtered one. Other schema failures,
+    including an unknown key inside ``bags`` or ``passengers``, still raise as
+    they always have.
+    """
+    unknown = [e for e in error.errors() if e.get("type") == "extra_forbidden" and len(e.get("loc") or ()) == 1]
+    if not unknown:
+        raise error
+    param = ".".join(str(p) for p in unknown[0].get("loc") or ())
+    message = f"{param} is not a recognised field. Use only the fields in this tool's schema."
+    return _dump({"error": {"code": "INVALID_INPUT", "message": message, "param": param, "retryable": False}})
+
+
 # ── Base tool ────────────────────────────────────────────────────────────────
 
 
@@ -209,6 +240,9 @@ class KtemiaBaseTool(BaseTool):
     """Shared plumbing: lazy clients and model-readable error results."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    handle_validation_error: Any = _invalid_input
+    """Unknown fields come back as an INVALID_INPUT result; other schema failures raise."""
 
     api_key: SecretStr | None = Field(default=None, exclude=True)
     """Ktemia API key. Defaults to the ``KTEMIA_API_KEY`` environment variable."""

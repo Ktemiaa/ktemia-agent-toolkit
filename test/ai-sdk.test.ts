@@ -101,6 +101,20 @@ describe("tool execution", () => {
     expect(sent[0].body).not.toHaveProperty("bags");
   });
 
+  it("refuses unknown fields on every tool", () => {
+    // propertyType for propertyTypes used to be dropped, running an unfiltered search.
+    for (const [name, t] of Object.entries(ktemiaTools({ apiKey: "k" }))) {
+      const schema = t.inputSchema as unknown as { safeParse: (v: unknown) => { success: boolean } };
+      expect(schema.safeParse({ notAField: 1 }).success, name).toBe(false);
+    }
+    const hotels = searchHotels({ apiKey: "k" }).inputSchema as unknown as {
+      safeParse: (v: unknown) => { success: boolean };
+    };
+    const stay = { location: "29230", checkin: daysFromNow(30), checkout: daysFromNow(32) };
+    expect(hotels.safeParse({ ...stay, propertyType: ["house"] }).success).toBe(false);
+    expect(hotels.safeParse({ ...stay, propertyTypes: ["house"] }).success).toBe(true);
+  });
+
   it("bounds bags in the input schema", () => {
     const schema = searchFlights({ apiKey: "k" }).inputSchema as unknown as {
       safeParse: (v: unknown) => { success: boolean };
