@@ -114,6 +114,9 @@ class SearchHotelsInput(BaseModel):
     freeCancellation: bool | None = Field(default=None, description=_d(SEARCH_HOTELS, "freeCancellation"))
     amenities: list[str] | None = Field(default=None, description=_d(SEARCH_HOTELS, "amenities"))
     providers: list[str] | None = Field(default=None, description=_d(SEARCH_HOTELS, "providers"))
+    propertyTypes: list[Literal["house", "apartment", "condo", "villa"]] | None = Field(
+        default=None, min_length=1, max_length=4, description=_d(SEARCH_HOTELS, "propertyTypes")
+    )
     sortBy: Literal["bestValue", "price", "rating", "stars", "distance"] | None = Field(
         default=None, description=_d(SEARCH_HOTELS, "sortBy")
     )

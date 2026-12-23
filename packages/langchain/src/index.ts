@@ -124,6 +124,12 @@ const hotelSchema = z.object({
   freeCancellation: z.boolean().optional().describe(p(H, "freeCancellation")),
   amenities: z.array(z.string()).optional().describe(p(H, "amenities")),
   providers: z.array(z.string()).optional().describe(p(H, "providers")),
+  propertyTypes: z
+    .array(z.enum(["house", "apartment", "condo", "villa"]))
+    .min(1)
+    .max(4)
+    .optional()
+    .describe(p(H, "propertyTypes")),
   sortBy: z.enum(["bestValue", "price", "rating", "stars", "distance"]).optional().describe(p(H, "sortBy")),
   sortOrder: sortOrder(H),
   country: country(H),

@@ -111,6 +111,8 @@ export interface HotelSearchParams {
   amenities?: string[];
   /** Booking-site ids to keep, from a results page. */
   providers?: string[];
+  /** Only these kinds of home, matched as any of them. Leaves hotels out when set. */
+  propertyTypes?: Array<"house" | "apartment" | "condo" | "villa">;
   /** Result order. Defaults to bestValue. */
   sortBy?: "bestValue" | "price" | "rating" | "stars" | "distance";
   /** Direction for `sortBy`. */
